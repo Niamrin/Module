@@ -23,7 +23,7 @@ watch(
 
 <template>
   <figure>
-    <div class="media-wrap">
+    <div class="media-wrap mapping-frame">
       <div v-if="safeMedia(data.src)" class="mapbox">
         <img :src="safeMedia(data.src)" :alt="data.alt" /><button
           v-for="(p, i) in data.points"

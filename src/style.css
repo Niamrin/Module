@@ -415,6 +415,10 @@ aside {
   line-height: 0;
   vertical-align: top;
 }
+.mapping-frame {
+  /* Leave room for a centered edge marker and its focus ring. */
+  padding: 20px;
+}
 .mapbox img {
   display: block;
   max-width: 100%;
