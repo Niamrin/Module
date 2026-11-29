@@ -56,3 +56,5 @@
 .card-more{position:relative}.card-menu{position:absolute;z-index:5;right:0;top:calc(100% + 4px);width:180px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 6px 20px #18250925}
 .card-menu button,.card-menu label{display:block;width:100%;text-align:left;border:0;padding:7px 8px;font-size:13px}.card-menu select{width:100%;margin-top:5px}
 @media(max-width:480px){.block-bar .card-actions{margin-left:auto}.workspace-bar .canvas-tools{width:100%}}
+.download-control{position:relative}.download-options{position:absolute;right:0;top:calc(100% + 5px);z-index:12;min-width:225px;padding:5px;border:1px solid var(--line);border-radius:9px;background:white;box-shadow:0 6px 20px #18250925}.download-options button{display:block;width:100%;text-align:left;padding:9px;border:0;white-space:normal}
+@media(max-width:600px){.download-control{position:static}.top .actions{position:relative}.download-options{max-width:100%;min-width:min(225px,100%)}}

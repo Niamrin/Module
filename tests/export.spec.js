@@ -41,7 +41,8 @@ for (const standalone of [false, true]) {
       });
       await expect(page.locator(".course-head h1")).toHaveText(course.title);
       const downloadEvent = page.waitForEvent("download");
-      await page.getByRole("button", { name: "HTML ↓" }).click();
+      await page.getByRole("button", { name: "Скачать ▾" }).click();
+      await page.getByRole("button", { name: "Урок для сотрудника (.html)" }).click();
       const download = await downloadEvent;
       expect(download.suggestedFilename()).toBe(course.title + ".html");
       const path = testInfo.outputPath("lesson.html");

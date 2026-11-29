@@ -170,6 +170,7 @@ export default {
       return { list: all, at: index };
     }
     const historyOpen = ref(false);
+    const downloadOpen = ref(false);
     const history = useCourseHistory(
       course,
       !student,
@@ -485,6 +486,7 @@ export default {
     if (!student) save();
     return {
       ...history,
+      downloadOpen,
       inspectorOpen,
       toggleInspector,
       historyOpen,
@@ -590,19 +592,18 @@ export default {
           </ol>
         </section>
       </div>
-      <span class="status">{{
-        saveOK ? "Сохранено локально" : "Не сохранено"
-      }}</span
-      ><button @click="importFile.click()">Импорт</button
-      ><button @click="exportJSON">JSON ↓</button
-      ><button
-        title="Скачать страницу ученика одним HTML-файлом"
-        @click="exportHTML"
-      >
-        HTML ↓</button
-      ><button @click="toggle">
-        {{ mode === "edit" ? "▷ Предпросмотр" : "← Редактор" }}</button
-      ><button class="primary" @click="save(true)">Сохранить</button>
+      <span class="status" role="status" title="Черновик сохраняется в этом браузере">{{ saveOK ? "Сохранено" : "Не сохранено" }}</span>
+      <button v-if="!saveOK" @click="save(true)">Повторить сохранение</button>
+      <button @click="importFile.click()">Импорт</button>
+      <div class="download-control" @focusout="!$event.currentTarget.contains($event.relatedTarget) && (downloadOpen=false)"
+        @keydown.esc.stop="downloadOpen=false; $refs.downloadToggle.focus()">
+        <button ref="downloadToggle" aria-controls="download-options" :aria-expanded="downloadOpen" @click="downloadOpen=!downloadOpen">Скачать ▾</button>
+        <div v-if="downloadOpen" id="download-options" class="download-options">
+          <button @click="downloadOpen=false; $refs.downloadToggle.focus(); exportHTML()">Урок для сотрудника (.html)</button>
+          <button @click="downloadOpen=false; $refs.downloadToggle.focus(); exportJSON()">Исходник для редактирования (.json)</button>
+        </div>
+      </div>
+      <button class="primary" @click="toggle">{{ mode === "edit" ? "▷ Предпросмотр" : "← Редактор" }}</button>
     </div>
   </header>
   <div
