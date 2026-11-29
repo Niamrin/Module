@@ -689,7 +689,7 @@ export default {
           @settings="select(null)"
         /><template v-else
           ><div class="eyebrow">Параметры страницы</div>
-          <h2 style="margin-top: 8px">Настройки курса</h2>
+          <h2 class="inspector-title">Настройки курса</h2>
           <label class="field"
             ><span class="field-label">Формат просмотра</span>
             <select
@@ -716,7 +716,6 @@ export default {
           <button class="wide" @click="newCourse()">＋ Новый пустой курс</button
           ><button
             class="wide"
-            style="margin-top: 8px"
             @click="newCourse(true)"
           >
             Восстановить пример

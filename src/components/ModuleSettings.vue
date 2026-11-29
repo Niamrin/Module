@@ -9,7 +9,7 @@ defineEmits(["settings"]);
     <span class="eyebrow">Настройки модуля</span
     ><button class="small ghost" @click="$emit('settings')">⚙ Курс</button>
   </div>
-  <h2 style="margin-top: 8px">{{ types[block.type][0] }}</h2>
+  <h2 class="inspector-title">{{ types[block.type][0] }}</h2>
   <label class="checkline"
     ><input type="checkbox" v-model="block.hidden" />Скрыть в учебной
     странице</label
