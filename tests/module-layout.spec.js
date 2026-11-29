@@ -76,6 +76,15 @@ for (const width of [320, 900, 1440]) {
     const lesson = page.locator(".lesson");
     await expect(lesson.locator(":scope > article")).toHaveCount(9);
     await lesson.getByRole("button", { name: "Следующий слайд" }).click();
+    const indicator = lesson.getByRole("button", { name: "Слайд 3", exact: true });
+    const hitbox = await indicator.boundingBox();
+    expect(hitbox.width).toBeGreaterThanOrEqual(24);
+    expect(hitbox.height).toBeGreaterThanOrEqual(24);
+    await indicator.click({ position: { x: 3, y: 3 } });
+    await expect(indicator).toHaveAttribute("aria-current", "true");
+    await indicator.press("Tab");
+    await page.keyboard.press("Enter");
+    await expect(lesson.getByRole("button", { name: "Слайд 4", exact: true })).toHaveAttribute("aria-current", "true");
     await lesson.locator(".hotspot").first().click();
     await expect(lesson.locator(".map-detail")).toBeVisible();
     await expect(lesson.locator("details li")).toBeVisible();

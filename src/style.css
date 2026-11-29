@@ -394,19 +394,32 @@ aside {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
 }
 .dot {
-  width: 8px;
-  height: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 0;
-  background: #cdd2d6;
+  background: transparent;
+}
+.dot::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--muted);
   border-radius: 50%;
 }
-.dot.active {
+.dot.active::before {
   background: var(--active);
+  border-color: var(--active);
+}
+.carousel-controls > button,
+.carousel-controls > .muted {
+  flex-shrink: 0;
 }
 .mapbox {
   position: relative;

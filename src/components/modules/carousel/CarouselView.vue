@@ -40,6 +40,7 @@ watch(
             :key="i"
             class="dot"
             :class="{ active: index === i }"
+            :aria-current="index === i ? 'true' : undefined"
             :aria-label="'Слайд ' + (i + 1)"
             @click="index = i"
           ></button>
