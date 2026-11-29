@@ -19,43 +19,18 @@ watch(
 </script>
 
 <template>
-  <figure>
-    <template v-if="slide"
-      ><div class="media-wrap">
-        <MediaImage :src="slide.src" :alt="slide.alt" />
+  <figure v-if="slide" class="carousel" :class="{ 'carousel-reader': interactive }">
+    <div class="media-wrap"><MediaImage :src="slide.src" :alt="slide.alt" /></div>
+    <button class="icon carousel-prev" aria-label="Предыдущий слайд" :disabled="index === 0" @click="index--">‹</button>
+    <button class="icon carousel-next" aria-label="Следующий слайд" :disabled="index >= data.slides.length - 1" @click="index++">›</button>
+    <div v-if="slide.caption" class="caption">{{ slide.caption }}</div>
+    <div class="carousel-controls">
+      <div class="dots">
+        <button v-for="(_, i) in data.slides" :key="i" class="dot" :class="{ active: index === i }"
+          :aria-current="index === i ? 'true' : undefined" :aria-label="'Слайд ' + (i + 1)" @click="index = i"></button>
       </div>
-      <div v-if="slide.caption" class="caption">{{ slide.caption }}</div>
-      <div class="carousel-controls">
-        <button
-          class="icon"
-          aria-label="Предыдущий слайд"
-          :disabled="index === 0"
-          @click="index--"
-        >
-          ‹
-        </button>
-        <div class="dots">
-          <button
-            v-for="(_, i) in data.slides"
-            :key="i"
-            class="dot"
-            :class="{ active: index === i }"
-            :aria-current="index === i ? 'true' : undefined"
-            :aria-label="'Слайд ' + (i + 1)"
-            @click="index = i"
-          ></button>
-        </div>
-        <span class="muted">{{ index + 1 }} / {{ data.slides.length }}</span
-        ><button
-          class="icon"
-          aria-label="Следующий слайд"
-          :disabled="index >= data.slides.length - 1"
-          @click="index++"
-        >
-          ›
-        </button>
-      </div></template
-    >
-    <div v-else class="placeholder">Добавьте слайды</div>
+      <span class="muted">{{ index + 1 }} / {{ data.slides.length }}</span>
+    </div>
   </figure>
+  <div v-else class="placeholder">Добавьте слайды</div>
 </template>

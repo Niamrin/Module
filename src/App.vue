@@ -694,7 +694,7 @@ export default {
           <label class="field"
             ><span class="field-label">Формат просмотра</span>
             <select
-              class="course-format"
+              class="builder-select"
               :value="course.format || 'page'"
               @change="setFormat($event.target.value)"
             >

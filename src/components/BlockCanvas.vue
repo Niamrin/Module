@@ -169,9 +169,10 @@ function runAction(id, command) {
     >
       Перетащите модуль из палитры сюда.
     </div>
-    <label v-if="nested" class="nested-add"
-      >Добавить модуль
+    <label v-if="nested" class="field">
+      <span class="field-label">Добавить модуль</span>
       <select
+        class="builder-select"
         aria-label="Добавить вложенный модуль"
         value=""
         @change="

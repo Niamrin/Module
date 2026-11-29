@@ -383,6 +383,34 @@ aside {
   text-align: center;
   padding: 14px;
 }
+.carousel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "media media media" "caption caption caption" "prev controls next";
+  align-items: center;
+}
+.carousel > .media-wrap { grid-area: media; }
+.carousel > .caption { grid-area: caption; }
+.carousel-controls { grid-area: controls; }
+.carousel-prev { grid-area: prev; }
+.carousel-next { grid-area: next; }
+.carousel-reader { grid-template-areas: "media media media" "caption caption caption" "controls controls controls"; }
+.carousel-reader > .media-wrap { min-height: 56px; display: grid; align-items: center; }
+.carousel-reader .placeholder { padding-inline: 58px; }
+.carousel-reader > .icon {
+  grid-area: media;
+  z-index: 1;
+  margin-inline: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 24px;
+  line-height: 1;
+  box-shadow: var(--shadow-menu);
+}
+.carousel-reader > .icon:disabled { opacity: 1; color: var(--muted); background: var(--surface-muted); }
+.carousel-reader > .carousel-prev { justify-self: start; }
+.carousel-reader > .carousel-next { justify-self: end; }
 .carousel-controls {
   display: flex;
   justify-content: center;
@@ -643,24 +671,24 @@ select,
 .field input[type="number"] {
   min-width: 0;
 }
-.course-format:focus-visible {
+.builder-select:focus-visible {
   outline-offset: -2px;
 }
 @supports (appearance: base-select) {
-  select.course-format,
-  .course-format::picker(select) {
+  select.builder-select,
+  .builder-select::picker(select) {
     appearance: base-select;
   }
-  .field select.course-format {
+  .field select.builder-select {
     display: flex;
     align-items: center;
     justify-content: space-between;
     cursor: pointer;
   }
-  .course-format::picker-icon {
+  .builder-select::picker-icon {
     color: var(--muted);
   }
-  .course-format::picker(select) {
+  .builder-select::picker(select) {
     margin-block: 4px;
     padding: 4px;
     border: 1px solid var(--line);
@@ -670,19 +698,19 @@ select,
     box-shadow: var(--shadow-menu);
     font: inherit;
   }
-  .course-format option {
+  .builder-select option {
     padding: 7px 9px;
     border-radius: var(--radius-control);
     cursor: pointer;
   }
-  .course-format option:hover {
+  .builder-select option:hover {
     background: var(--hover);
   }
-  .course-format option:checked {
+  .builder-select option:checked {
     background: var(--soft);
     color: var(--accent-dark);
   }
-  .course-format option:focus-visible {
+  .builder-select option:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
   }
@@ -1070,16 +1098,6 @@ body.student .layout {
   border-left: 2px solid var(--line);
   margin: 10px 0;
 }
-.nested-add {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  font-size: var(--size-control);
-}
-.nested-add select {
-  max-width: 100%;
-}
 .nested-content {
   margin: 12px 0;
 }
@@ -1404,7 +1422,6 @@ input[type="file"]::file-selector-button:hover {
   line-height: 1.45;
 }
 .card-menu label,
-.nested-add,
 .quiz-question small {
   color: var(--muted);
 }
