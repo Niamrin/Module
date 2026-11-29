@@ -626,6 +626,50 @@ select,
 .field input[type="number"] {
   min-width: 0;
 }
+.course-format:focus-visible {
+  outline-offset: -2px;
+}
+@supports (appearance: base-select) {
+  select.course-format,
+  .course-format::picker(select) {
+    appearance: base-select;
+  }
+  .field select.course-format {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .course-format::picker-icon {
+    color: var(--muted);
+  }
+  .course-format::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: var(--shadow-menu);
+    font: inherit;
+  }
+  .course-format option {
+    padding: 7px 9px;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+  .course-format option:hover {
+    background: var(--hover);
+  }
+  .course-format option:checked {
+    background: var(--soft);
+    color: var(--accent-dark);
+  }
+  .course-format option:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+}
 .help {
   font-size: var(--size-small);
   line-height: 1.5;
