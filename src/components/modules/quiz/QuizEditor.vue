@@ -20,8 +20,10 @@ function setCorrect(q, o) {
     :title="'Вопрос ' + (n + 1)"
     @remove="data.questions.splice(n, 1)"
   >
-    <label class="field"
-      >Вид вопроса<select
+    <label class="field">
+      <span class="field-label">Вид вопроса</span>
+      <select
+        class="builder-select"
         v-model="q.type"
         @change="
           q.type === 'single' &&
@@ -30,8 +32,8 @@ function setCorrect(q, o) {
       >
         <option value="single">Один ответ</option>
         <option value="multiple">Несколько ответов</option>
-      </select></label
-    >
+      </select>
+    </label>
     <Field label="Вопрос" kind="textarea" v-model="q.data.question" /><SubCard
       v-for="(o, i) in q.data.options"
       :key="o.id"

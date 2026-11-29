@@ -97,7 +97,7 @@ onBeforeUnmount(() => editor?.destroy());
     <span class="field-label">{{ label }}</span>
     <div class="writing-frame">
       <div class="writing-tools" role="group" aria-label="Форматирование текста">
-        <select aria-label="Стиль абзаца" :value="heading" @change="setHeading(Number($event.target.value))">
+        <select class="builder-select" aria-label="Стиль абзаца" :value="heading" @change="setHeading(Number($event.target.value))">
           <option :value="0">Абзац</option>
           <option v-for="n in 4" :key="n" :value="n">Заголовок {{ n }}</option>
         </select>
