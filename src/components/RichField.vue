@@ -13,6 +13,29 @@ const active = ref({});
 let editor;
 let lastValue;
 
+const colors = {
+  lime: "Салатовый", yellow: "Жёлтый", blue: "Голубой",
+  pink: "Розовый", purple: "Сиреневый", green: "Мятный",
+};
+const marker = ref("lime");
+const paletteOpen = ref(false);
+const ColorHighlight = Highlight.extend({
+  addAttributes() {
+    return {
+      color: {
+        default: null,
+        parseHTML: el => Object.hasOwn(colors, el.dataset.marker) ? el.dataset.marker : null,
+        renderHTML: attrs => Object.hasOwn(colors, attrs.color) ? { "data-marker": attrs.color } : {},
+      },
+    };
+  },
+});
+function chooseColor(color) {
+  marker.value = color;
+  paletteOpen.value = false;
+  editor.chain().focus().setHighlight({color}).run();
+}
+
 const tools = [
   { name: "bold", label: "Полужирный", text: "Ж", command: "toggleBold" },
   { name: "italic", label: "Курсив", text: "К", command: "toggleItalic" },
@@ -23,6 +46,7 @@ const tools = [
 ];
 
 function updateToolbar(instance) {
+  if (instance.isActive("highlight")) marker.value = instance.getAttributes("highlight").color || "lime";
   heading.value = instance.getAttributes("heading").level || 0;
   active.value = Object.fromEntries(tools.map(tool => [tool.name, instance.isActive(tool.name)]));
 }
@@ -43,7 +67,7 @@ onMounted(() => {
         blockquote: false, code: false, codeBlock: false, horizontalRule: false,
         link: false, strike: false, trailingNode: false,
       }),
-      Highlight,
+      ColorHighlight,
     ],
     content: rich(props.modelValue),
     editorProps: { attributes: {
@@ -77,10 +101,22 @@ onBeforeUnmount(() => editor?.destroy());
           <option :value="0">Абзац</option>
           <option v-for="n in 4" :key="n" :value="n">Заголовок {{ n }}</option>
         </select>
-        <button v-for="tool in tools" :key="tool.name" type="button"
+        <template v-for="tool in tools" :key="tool.name">
+        <button type="button"
           :class="'format-' + tool.name" :title="tool.label" :aria-label="tool.label"
           :aria-pressed="active[tool.name] || false" @mousedown.prevent
-          @click="editor.chain().focus()[tool.command]().run()">{{ tool.text }}</button>
+          @click="tool.name==='highlight' ? editor.chain().focus().toggleHighlight({color:marker}).run() : editor.chain().focus()[tool.command]().run()">{{ tool.text }}</button>
+        <button v-if="tool.name==='highlight'" type="button" class="marker-picker"
+          :title="'Цвет маркера: '+colors[marker]" aria-label="Цвет маркера" :aria-expanded="paletteOpen"
+          @mousedown.prevent @click="paletteOpen=!paletteOpen"><span class="marker-swatch" :data-marker="marker"></span>▾</button>
+        </template>
+        <div v-if="paletteOpen" class="marker-palette" role="group" aria-label="Палитра маркера"
+          @keydown.esc.prevent="paletteOpen=false; editor.commands.focus()">
+          <button v-for="(label,color) in colors" :key="color" type="button" :aria-label="label"
+            :title="label" :aria-pressed="marker===color" @mousedown.prevent @click="chooseColor(color)">
+            <span class="marker-swatch" :data-marker="color"></span>
+          </button>
+        </div>
       </div>
       <div ref="host"></div>
     </div>

@@ -47,7 +47,7 @@ function rich(s) {
   if (typeof s === 'string' && s.startsWith(richPrefix)) {
     const html = DOMPurify.sanitize(s.slice(richPrefix.length), {
       ALLOWED_TAGS: ['p','br','h1','h2','h3','h4','strong','em','u','mark','ul','ol','li'],
-      ALLOWED_ATTR: ['start'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,
+      ALLOWED_ATTR: ['start','data-marker'], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,
     });
     return '<div class="rich">' + html + '</div>';
   }
