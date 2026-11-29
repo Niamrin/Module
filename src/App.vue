@@ -540,6 +540,7 @@ export default {
       </div>
     </div>
     <div class="actions">
+      <a class="guide-button" href="?guide" target="_blank" rel="noopener">Как собрать курс</a>
       <div v-if="mode === 'edit'" class="history-controls">
         <button
           :disabled="!canUndo"
@@ -701,13 +702,6 @@ export default {
               <option value="presentation">Презентация</option>
             </select>
           </label>
-          <a
-            class="example-link"
-            href="?example=handoff"
-            target="_blank"
-            rel="noopener"
-            >Посмотреть пример на 4 слайда ↗</a
-          >
           <Field label="Название курса" v-model="course.title" /><Field
             label="Описание"
             kind="textarea"
