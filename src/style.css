@@ -394,6 +394,18 @@ aside {
 .carousel-controls { grid-area: controls; }
 .carousel-prev { grid-area: prev; }
 .carousel-next { grid-area: next; }
+.carousel > .icon {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.carousel > .icon svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .carousel-reader { grid-template-areas: "media media media" "caption caption caption" "controls controls controls"; }
 .carousel-reader > .media-wrap { min-height: 56px; display: grid; align-items: center; }
 .carousel-reader .placeholder { padding-inline: 58px; }
@@ -404,8 +416,6 @@ aside {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  font-size: 24px;
-  line-height: 1;
   box-shadow: var(--shadow-menu);
 }
 .carousel-reader > .icon:disabled { opacity: 1; color: var(--muted); background: var(--surface-muted); }

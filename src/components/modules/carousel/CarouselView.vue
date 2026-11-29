@@ -21,8 +21,12 @@ watch(
 <template>
   <figure v-if="slide" class="carousel" :class="{ 'carousel-reader': interactive }">
     <div class="media-wrap"><MediaImage :src="slide.src" :alt="slide.alt" /></div>
-    <button class="icon carousel-prev" aria-label="Предыдущий слайд" :disabled="index === 0" @click="index--">‹</button>
-    <button class="icon carousel-next" aria-label="Следующий слайд" :disabled="index >= data.slides.length - 1" @click="index++">›</button>
+    <button class="icon carousel-prev" aria-label="Предыдущий слайд" :disabled="index === 0" @click="index--">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m10 3-5 5 5 5" /></svg>
+    </button>
+    <button class="icon carousel-next" aria-label="Следующий слайд" :disabled="index >= data.slides.length - 1" @click="index++">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" /></svg>
+    </button>
     <div v-if="slide.caption" class="caption">{{ slide.caption }}</div>
     <div class="carousel-controls">
       <div class="dots">
