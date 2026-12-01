@@ -1,3 +1,4 @@
+import AnimationEditor from "./animation/AnimationEditor.vue";
 import CarouselEditor from "./carousel/CarouselEditor.vue";
 import ImageEditor from "./image/ImageEditor.vue";
 import ListEditor from "./list/ListEditor.vue";
@@ -9,6 +10,7 @@ import TextEditor from "./text/TextEditor.vue";
 import VideoEditor from "./video/VideoEditor.vue";
 
 export const editors = {
+  animation: AnimationEditor,
   carousel: CarouselEditor,
   image: ImageEditor,
   list: ListEditor,

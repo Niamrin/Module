@@ -1,3 +1,4 @@
+import AnimationView from "./animation/AnimationView.vue";
 import CarouselView from "./carousel/CarouselView.vue";
 import ImageView from "./image/ImageView.vue";
 import ListView from "./list/ListView.vue";
@@ -9,6 +10,7 @@ import TextView from "./text/TextView.vue";
 import VideoView from "./video/VideoView.vue";
 
 export const views = {
+  animation: AnimationView,
   carousel: CarouselView,
   image: ImageView,
   list: ListView,

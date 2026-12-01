@@ -1,12 +1,19 @@
 <script setup>
 import { ref } from "vue";
-const props = defineProps({ slides: Array, active: Object, dragging: Boolean });
-const emit = defineEmits(["select", "action", "transfer"]);
+import BackgroundField from "./BackgroundField.vue";
+const props = defineProps({ slides: Array, active: Object, dragging: Boolean, flexibleSize: Boolean });
+const emit = defineEmits(["select", "action", "transfer", "hover-target", "notify", "flexible-size"]);
 const target = ref(null);
+function changeFlexibleSize(event) {
+  const enabled = event.target.checked;
+  event.target.checked = props.flexibleSize;
+  emit("flexible-size", enabled);
+}
 function hover(event, id) {
   if (!props.dragging) return;
   event.preventDefault();
   target.value = id;
+  emit("hover-target");
 }
 function accept(event, id) {
   target.value = null;
@@ -25,6 +32,7 @@ function accept(event, id) {
       <button
         v-for="(slide, i) in slides"
         :key="slide.id"
+        :data-slide-id="slide.id"
         :aria-pressed="active.id === slide.id"
         :class="{ 'drop-active': dragging && target === slide.id }"
         @click="$emit('select', slide.id)"
@@ -43,6 +51,17 @@ function accept(event, id) {
         @blur="active.title = active.title.trim() || 'Без названия'"
       />
     </label>
+    <label class="checkline">
+      <input type="checkbox" :checked="flexibleSize" @change="changeFlexibleSize" />
+      Гибкая высота
+    </label>
+    <p class="help">{{ flexibleSize ? "Полотно растёт по мере размещения модулей." : "Полотно фиксировано в формате 16:9." }}</p>
+    <BackgroundField
+      :key="active.id"
+      label="Фон слайда"
+      v-model="active.background"
+      @notify="$emit('notify', $event)"
+    />
     <div class="slide-commands">
       <button
         :disabled="active === slides[0]"

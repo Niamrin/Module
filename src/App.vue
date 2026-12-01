@@ -8,6 +8,7 @@ import {
   normalize,
   questionErrors,
   exportFile,
+  backgroundStyle,
 } from "./model.js";
 import { handoffCourse } from "./handoff-course.js";
 import CourseLesson from "./components/CourseLesson.vue";
@@ -18,8 +19,17 @@ import BlockCanvas from "./components/BlockCanvas.vue";
 import { walkBlocks, childLists, visibleTree } from "./block-tree.js";
 import { useCourseHistory } from "./course-history.js";
 import Field from "./components/Field.vue";
+import BackgroundField from "./components/BackgroundField.vue";
+import ModuleIcon from "./components/ModuleIcon.vue";
+import ModuleEditor from "./components/ModuleEditor.vue";
+import BlockActions from "./components/BlockActions.vue";
+import { normalizePageSize } from "./page-size.js";
+import { normalizePageOverlay, pageLayout } from "./page-layers.js";
+import {
+  dropBox, gridPoint, normalizePlacement, openPlacement, placementFits, slideLayout, standardSlideRows,
+} from "./slide-layout.js";
 export default {
-  components: { SlideEditor, ModuleSettings, CourseLesson, BlockCanvas, Field },
+  components: { SlideEditor, ModuleSettings, CourseLesson, BlockCanvas, Field, BackgroundField, ModuleIcon, ModuleEditor, BlockActions },
   setup() {
     const exampleMode =
       new URLSearchParams(location.search).get("example") === "handoff";
@@ -76,6 +86,89 @@ export default {
         ? course.value.blocks.filter((b) => b.slideId === activeSlide.value.id)
         : course.value.blocks,
     );
+    const courseBackground = computed(() => backgroundStyle(course.value.background));
+    const slideBackground = computed(() =>
+      backgroundStyle(activeSlide.value?.background) || backgroundStyle(course.value.presentationBackground),
+    );
+    const composition = computed(() =>
+      activeSlide.value ? slideLayout(canvasBlocks.value, activeSlide.value) : null,
+    );
+    const pageComposition = computed(() => !activeSlide.value ? pageLayout(canvasBlocks.value) : null);
+    function setFlexibleSize(flexible) {
+      if (!flexible && composition.value.rows > standardSlideRows) {
+        notify("Сначала разместите модули в пределах первых восьми рядов.");
+        return;
+      }
+      history.describe("Размер слайда");
+      activeSlide.value.flexibleSize = flexible;
+    }
+    const selectedPlacement = computed(() => composition.value?.positions.get(selected.value));
+    const selectedPageSize = computed(() => {
+      const entry = entries.value.get(selected.value);
+      return !activeSlide.value && entry?.list === course.value.blocks
+        ? normalizePageSize(entry.block.pageSize) : null;
+    });
+    function setPlacement(id, requested) {
+      const currentBox = composition.value?.positions.get(id);
+      if (!currentBox) return;
+      const box = normalizePlacement(requested);
+      if (!box || Object.keys(box).every(key => box[key] === currentBox[key])) return;
+      if (box.y + box.height > composition.value.rowLimit) {
+        notify("Модуль выходит за границы 16:9. Включите гибкую высоту, если нужно больше места.");
+        return;
+      }
+      if (!placementFits({ ...box, allowOverlap: currentBox.allowOverlap }, composition.value.positions, id, Infinity, true)) {
+        notify("Это место занято другим модулем.");
+        return;
+      }
+      history.describe("Компоновка модуля · " + types[entries.value.get(id).block.type][0]);
+      entries.value.get(id).block.placement = box;
+    }
+    const overlayTargets = computed(() => {
+      if (!selectedPageSize.value) return [];
+      const id = selected.value;
+      if (canvasBlocks.value.some(block => block.pageOverlay?.targetId === id)) return [];
+      return canvasBlocks.value
+        .map((block, index) => ({ block, label: `${index + 1} · ${types[block.type][0]}` }))
+        .filter(({ block }) => block.id !== id && block.allowOverlap && !block.pageOverlay);
+    });
+    function setOverlap(enabled) {
+      const block = current.value;
+      if (!block || (!selectedPageSize.value && !selectedPlacement.value)) return;
+      const siblings = course.value.blocks.filter(item => item.slideId === block.slideId);
+      const layout = block.slideId ? slideLayout(siblings) : null;
+      const position = layout?.positions.get(block.id);
+      if (!enabled && (course.value.blocks.some(item => item.pageOverlay?.targetId === block.id) ||
+        (position && !placementFits({ ...position, allowOverlap: false }, layout.positions, block.id, Infinity, true)))) {
+        notify("Сначала уберите модули, которые лежат поверх этого.");
+        return;
+      }
+      history.describe("Разрешение наложения");
+      block.allowOverlap = enabled;
+      if (enabled && layout) {
+        for (const sibling of siblings) {
+          if (!sibling.placement || sibling.id === block.id)
+            sibling.placement = normalizePlacement(layout.positions.get(sibling.id));
+        }
+      }
+    }
+    function setPageOverlay(value) {
+      const block = current.value;
+      if (!selectedPageSize.value || !block) return;
+      const overlay = normalizePageOverlay(value);
+      if (overlay && !overlayTargets.value.some(({ block }) => block.id === overlay.targetId)) return;
+      history.describe("Наложение модуля на странице");
+      block.pageOverlay = overlay;
+    }
+    function setPageSize(id, requested) {
+      const entry = entries.value.get(id);
+      if (activeSlide.value || entry?.list !== course.value.blocks) return;
+      const size = normalizePageSize(requested);
+      const previous = normalizePageSize(entry.block.pageSize);
+      if (size.width === previous.width && size.height === previous.height) return;
+      history.describe("Размер модуля · " + types[entry.block.type][0]);
+      entry.block.pageSize = size;
+    }
     function chooseSlide(id) {
       slideId.value = id;
       selected.value = null;
@@ -103,15 +196,22 @@ export default {
         const next = {
           id: uid(),
           title: action === "copy" ? slide.title + " (копия)" : "Новый слайд",
+          flexibleSize: action === "copy" && composition.value.flexible,
         };
         if (action === "copy") {
+          if (slide.background) next.background = { ...slide.background };
           const copies = normalize(
             { blocks: canvasBlocks.value },
             new Set(),
             true,
           ).blocks;
+          const copyIds = new Map(canvasBlocks.value.map((block, i) => [block.id, copies[i].id]));
           for (const block of copies) {
             block.slideId = next.id;
+            if (block.pageOverlay) {
+              const targetId = copyIds.get(block.pageOverlay.targetId);
+              block.pageOverlay = targetId ? { ...block.pageOverlay, targetId } : undefined;
+            }
             draft.blocks.push(block);
           }
         }
@@ -140,9 +240,13 @@ export default {
       const payload = blockId ? { kind: "move", value: blockId } : drag.value;
       if (!payload) return;
       dragEnd();
+      const target = course.value.blocks.filter((block) => block.slideId === id);
+      const layout = slideLayout(target, course.value.slides.find(slide => slide.id === id));
       if (payload.kind === "new") {
+        const box = openPlacement(layout.positions, payload.value, undefined, false, layout.rowLimit);
+        if (!box) return notifySlideFull();
         chooseSlide(id);
-        add(payload.value);
+        add(payload.value, canvasBlocks.value, canvasBlocks.value.length, box);
         return;
       }
       const source = entries.value.get(payload.value);
@@ -151,8 +255,13 @@ export default {
         (source.list === course.value.blocks && source.block.slideId === id)
       )
         return;
+      const box = openPlacement(
+        layout.positions, source.block.type, source.block.placement, false, layout.rowLimit,
+      );
+      if (!box) return notifySlideFull();
       history.describe("Перенос модуля на другой слайд");
       source.list.splice(source.list.indexOf(source.block), 1);
+      source.block.placement = box;
       source.block.slideId = id;
       course.value.blocks.push(source.block);
       orderBySlide();
@@ -184,14 +293,17 @@ export default {
         dragEnd();
       },
     );
-    const groups = Object.entries(types).reduce((a, [k, v]) => {
-      (a[v[2]] ??= []).push({ type: k, title: v[0], glyph: v[1] });
+    const groups = Object.entries(types).reduce((a, [type, [title, group]]) => {
+      (a[group] ??= []).push({ type, title });
       return a;
     }, {});
     function notify(t) {
       message.value = t;
       clearTimeout(timer);
       timer = setTimeout(() => (message.value = ""), 3200);
+    }
+    function notifySlideFull() {
+      notify("На слайде нет места для модуля. Освободите место или включите гибкую высоту.");
     }
     function save(manual = false) {
       if (student) return;
@@ -236,10 +348,15 @@ export default {
             ?.scrollIntoView({ behavior: "smooth" });
       }
     }
-    async function add(type, list = canvasBlocks.value, at = list.length) {
-      history.describe("Добавление модуля · " + types[type][0]);
+    async function add(type, list = canvasBlocks.value, at = list.length, placement) {
+      const layout = list === canvasBlocks.value ? composition.value : null;
       ({ list, at } = targetPosition(list, at));
       let b = make(type);
+      if (layout) {
+        b.placement = placement || openPlacement(layout.positions, type, undefined, false, layout.rowLimit);
+        if (!b.placement) return notifySlideFull();
+      }
+      history.describe("Добавление модуля · " + types[type][0]);
       if (list === course.value.blocks && course.value.slides?.length)
         b.slideId =
           activeSlide.value?.id ||
@@ -249,9 +366,21 @@ export default {
       if (activeSlide.value && list === course.value.blocks) orderBySlide();
       select(b.id);
       await nextTick();
-      document
-        .getElementById("block-" + b.id)
-        ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      const card = document.getElementById("block-" + b.id);
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!reducedMotion) {
+        card?.animate(
+          [
+            { opacity: 0.35, transform: "translateY(8px)" },
+            { opacity: 1, transform: "translateY(0)" },
+          ],
+          { duration: 230, easing: "ease-out" },
+        );
+      }
+      card?.scrollIntoView({
+        block: "nearest",
+        behavior: reducedMotion ? "instant" : "smooth",
+      });
     }
     function action(id, a) {
       let bs = entries.value.get(id)?.list || [],
@@ -290,6 +419,11 @@ export default {
           true,
         ).blocks[0];
         if (b.slideId) c.slideId = b.slideId;
+        if (composition.value?.positions.has(b.id)) {
+          const layout = composition.value;
+          c.placement = openPlacement(layout.positions, b.type, b.placement, false, layout.rowLimit);
+          if (!c.placement) return notifySlideFull();
+        }
         bs.splice(i + 1, 0, c);
         select(c.id);
       }
@@ -297,12 +431,16 @@ export default {
         const parent = entries.value.get(id)?.parents.at(-1);
         const affected = editPath.value.includes(id) || selected.value === id;
         bs.splice(i, 1);
+        for (const sibling of bs) {
+          if (sibling.pageOverlay?.targetId === id) sibling.pageOverlay = undefined;
+        }
         if (affected)
           select(bs[Math.min(i, bs.length - 1)]?.id || parent?.id || null);
       }
     }
     function dragStart(event, kind, value) {
-      drag.value = { kind, value };
+      const type = kind === "new" ? value : entries.value.get(value)?.block.type;
+      drag.value = { kind, value, type };
       event.dataTransfer.effectAllowed = kind === "new" ? "copy" : "move";
       event.dataTransfer.setData("text/plain", value);
     }
@@ -310,13 +448,57 @@ export default {
       drag.value = null;
       over.value = null;
     }
-    function insertionIndex(event, canvas) {
+    function insertionIndex(event, canvas, list) {
+      const packed = canvas.classList.contains("page-layout-grid");
+      if (over.value?.list === list) {
+        const ghost = canvas.querySelector(":scope > .block-ghost")?.getBoundingClientRect();
+        if (ghost && event.clientY >= ghost.top && event.clientY <= ghost.bottom &&
+          (!packed || (event.clientX >= ghost.left && event.clientX <= ghost.right)))
+          return over.value.at;
+      }
       const cards = canvas.querySelectorAll(":scope > .block");
+      if (packed) {
+        const rows = new Map();
+        cards.forEach((card, index) => {
+          if (card.dataset.pageOverlay || card.classList.contains("page-moving-source")) return;
+          const row = getComputedStyle(card).gridRowStart;
+          const items = rows.get(row) ?? [];
+          items.push({ index, rect: card.getBoundingClientRect() });
+          rows.set(row, items);
+        });
+        for (const row of rows.values()) {
+          if (event.clientY < row[0].rect.top) return row[0].index;
+          if (row.some(({ rect }) => event.clientY <= rect.bottom)) {
+            return row.find(({ rect }) => event.clientX < rect.left + rect.width / 2)?.index
+              ?? row.at(-1).index + 1;
+          }
+        }
+        return cards.length;
+      }
       for (let i = 0; i < cards.length; i++) {
         const rect = cards[i].getBoundingClientRect();
         if (event.clientY < rect.top + rect.height / 2) return i;
       }
       return cards.length;
+    }
+    function dropPlacement(event, canvas, list) {
+      if (list !== canvasBlocks.value || !composition.value) return undefined;
+      const { kind, value, type } = drag.value;
+      const { positions: occupied, rowLimit } = composition.value;
+      const positions = new Map(occupied);
+      const previous = kind === "move" ? positions.get(value) : undefined;
+      if (previous) positions.delete(value);
+      if (!canvas.getBoundingClientRect().width)
+        return openPlacement(positions, type, previous, false, rowLimit);
+      const point = gridPoint(event, canvas);
+      const size = previous || openPlacement(new Map(), type, undefined, false, rowLimit);
+      if (kind === "new") return dropBox(positions, size, point, rowLimit) ||
+        openPlacement(positions, type, undefined, false, rowLimit);
+      const placement = openPlacement(
+        positions, type, { ...size, ...point, y: Math.min(point.y, rowLimit - size.height) },
+        false, rowLimit, true,
+      );
+      return placement;
     }
     function dragOver(
       event,
@@ -324,10 +506,23 @@ export default {
       canvas = document.getElementById("canvas"),
     ) {
       if (!drag.value) return;
+      const { kind, value } = drag.value;
+      if (kind === "move" && canvas.closest("#block-" + CSS.escape(value))) {
+        over.value = null;
+        return;
+      }
       event.preventDefault();
-      event.dataTransfer.dropEffect =
-        drag.value.kind === "new" ? "copy" : "move";
-      over.value = { list, at: insertionIndex(event, canvas) };
+      const placement = dropPlacement(event, canvas, list);
+      event.dataTransfer.dropEffect = placement === null ? "none" : kind === "new" ? "copy" : "move";
+      if (placement === null) {
+        over.value = null;
+        return;
+      }
+      const at = placement ? list.length : insertionIndex(event, canvas, list);
+      if (over.value?.list !== list || over.value.at !== at ||
+        over.value.placement?.x !== placement?.x || over.value.placement?.y !== placement?.y ||
+        over.value.placement?.width !== placement?.width || over.value.placement?.height !== placement?.height)
+        over.value = { list, at, placement };
     }
     function drop(
       event,
@@ -337,10 +532,13 @@ export default {
       if (!drag.value) return;
       event.preventDefault();
       const { kind, value } = drag.value;
-      let at = insertionIndex(event, canvas);
+      const placement = dropPlacement(event, canvas, list);
+      const index = placement ? list.length : insertionIndex(event, canvas, list);
       dragEnd();
+      if (placement === null) return notifySlideFull();
+      let at = index;
       if (kind === "new") {
-        add(value, list, at);
+        add(value, list, at, placement);
         return;
       }
       ({ list, at } = targetPosition(list, at));
@@ -367,6 +565,7 @@ export default {
       );
       if (list === course.value.blocks && activeSlide.value) {
         source.block.slideId = activeSlide.value.id;
+        source.block.placement = placement;
         orderBySlide();
       }
       select(source.block.id);
@@ -375,6 +574,19 @@ export default {
       const entry = entries.value.get(editing.value);
       return entry ? [...entry.parents, entry.block].map((b) => b.id) : [];
     });
+    const slideEditingBlock = computed(() =>
+      composition.value?.positions.has(editPath.value[0])
+        ? entries.value.get(editPath.value[0]).block
+        : null,
+    );
+    async function editSlideBlock(id) {
+      await select(id);
+      await nextTick();
+      document.getElementById("slide-module-editor")?.scrollIntoView({
+        block: "nearest",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    }
     function finishEdit(id) {
       editing.value = entries.value.get(id)?.parents.at(-1)?.id || null;
       selected.value = editing.value || id;
@@ -397,6 +609,9 @@ export default {
       dragEnd,
       dragOver,
       drop,
+      setPlacement,
+      setPageSize,
+      editSlideBlock,
     });
     function toggle() {
       mode.value = mode.value === "edit" ? "preview" : "edit";
@@ -413,7 +628,7 @@ export default {
     function setFormat(format) {
       const draft = course.value;
       if (format === "presentation" && !draft.slides?.length) {
-        const slide = { id: uid(), title: "Начало курса" };
+        const slide = { id: uid(), title: "Начало курса", flexibleSize: slideLayout(draft.blocks).flexible };
         draft.slides = [slide];
         draft.blocks.forEach((block) => (block.slideId = slide.id));
       }
@@ -471,6 +686,15 @@ export default {
         return;
       }
       try {
+        if (course.value.format === "presentation") {
+          for (const slide of course.value.slides) {
+            const blocks = course.value.blocks.filter((block) => block.slideId === slide.id);
+            const { positions } = slideLayout(blocks, slide);
+            for (const block of exported) {
+              if (positions.has(block.id)) block.placement = normalizePlacement(positions.get(block.id));
+            }
+          }
+        }
         const html = await renderStudentPage({
           ...course.value,
           blocks: exported,
@@ -492,6 +716,21 @@ export default {
       historyOpen,
       activeSlide,
       canvasBlocks,
+      courseBackground,
+      slideBackground,
+      composition,
+      pageComposition,
+      overlayTargets,
+      setOverlap,
+      setPageOverlay,
+      pick,
+      setFlexibleSize,
+      selectedPlacement,
+      setPlacement,
+      selectedPageSize,
+      setPageSize,
+      slideEditingBlock,
+      finishEdit,
       chooseSlide,
       slideAction,
       transferSlide,
@@ -625,8 +864,8 @@ export default {
             @dragend="dragEnd"
             @click="add(item.type)"
           >
-            <span class="glyph">{{ item.glyph }}</span
-            >{{ item.title }}<span class="plus">＋</span>
+            <ModuleIcon :type="item.type" />
+            {{ item.title }}
           </button></template
         >
         <p class="palette-note">
@@ -636,6 +875,8 @@ export default {
     </aside>
     <main
       class="workspace"
+      :class="{ 'custom-background': !activeSlide && courseBackground }"
+      :style="activeSlide ? null : courseBackground"
       @dragover="dragOver"
       @drop="drop"
       @dragleave="
@@ -654,6 +895,17 @@ export default {
             {{ visible.length }}</span
           >
           <div class="canvas-tools">
+            <select
+              v-if="canvasBlocks.some(block => block.allowOverlap)"
+              class="builder-select layer-picker" aria-label="Модуль на полотне"
+              :value="canvasBlocks.some(block => block.id === selected) ? selected : ''"
+              @change="pick($event.target.value)"
+            >
+              <option value="" disabled>Модуль на полотне</option>
+              <option v-for="(block, index) in canvasBlocks" :key="block.id" :value="block.id">
+                {{ index + 1 }} · {{ types[block.type][0] }}
+              </option>
+            </select>
             <button class="ghost small" @click="select(null, true)">
               Настройки курса
             </button>
@@ -671,15 +923,45 @@ export default {
           v-if="activeSlide"
           :slides="course.slides"
           :active="activeSlide"
+          :flexible-size="composition.flexible"
           :dragging="!!drag"
           @select="chooseSlide"
           @action="slideAction"
+          @hover-target="over = null"
           @transfer="transferSlide"
+          @flexible-size="setFlexibleSize"
+          @notify="notify"
         />
-        <BlockCanvas id="canvas" :blocks="canvasBlocks" />
-        <button class="add-bottom" @click="add('text')">
-          ＋ Добавить текстовый модуль
-        </button>
+        <div v-if="composition || (pageComposition?.overlapping && selectedPageSize)" class="slide-composition-tools">
+          <span v-if="composition">Перетащите модуль за ручку. Потяните угол, чтобы изменить размер.</span>
+          <BlockActions
+            v-if="selectedPlacement || selectedPageSize"
+            :key="current.id" :block="current" :composition="Boolean(composition)"
+            :index="canvasBlocks.indexOf(current)" :count="canvasBlocks.length"
+          />
+        </div>
+        <div
+          class="slide-canvas"
+          :class="{
+            'custom-background': activeSlide && slideBackground,
+            'composition-surface': composition,
+            'standard-slide': composition && !composition.flexible,
+          }"
+          :style="activeSlide ? slideBackground : null"
+        >
+          <BlockCanvas
+            id="canvas" :key="activeSlide?.id || 'page'"
+            :blocks="canvasBlocks" :composition="composition" :page-sizing="!activeSlide"
+            :page-composition="pageComposition"
+          />
+        </div>
+        <section v-if="slideEditingBlock" id="slide-module-editor" class="slide-module-editor">
+          <div class="settings-bar">
+            <strong>{{ types[slideEditingBlock.type][0] }}</strong>
+            <button type="button" class="small" @click="finishEdit(slideEditingBlock.id)">Закрыть редактор</button>
+          </div>
+          <ModuleEditor :key="slideEditingBlock.id" :block="slideEditingBlock" @notify="notify" />
+        </section>
       </div>
     </main>
     <aside v-show="inspectorOpen" id="inspectorPane" class="inspector">
@@ -687,9 +969,16 @@ export default {
         <ModuleSettings
           v-if="current"
           :block="current"
+          :placement="selectedPlacement"
+          :page-size="selectedPageSize"
+          :overlay-targets="overlayTargets"
           @settings="select(null)"
+          @placement="setPlacement(current.id, $event)"
+          @page-size="setPageSize(current.id, $event)"
+          @allow-overlap="setOverlap"
+          @page-overlay="setPageOverlay"
         /><template v-else
-          ><div class="eyebrow">Параметры страницы</div>
+          ><div class="eyebrow">{{ activeSlide ? "Параметры презентации" : "Параметры страницы" }}</div>
           <h2 class="inspector-title">Настройки курса</h2>
           <label class="field"
             ><span class="field-label">Формат просмотра</span>
@@ -707,6 +996,15 @@ export default {
             kind="textarea"
             v-model="course.description"
           />
+          <BackgroundField
+            v-if="activeSlide"
+            key="presentation-background"
+            label="Фон всех слайдов"
+            :model-value="course.presentationBackground"
+            @update:model-value="course.presentationBackground = $event || null"
+            @notify="notify"
+          />
+          <BackgroundField v-else key="page-background" label="Фон курса" v-model="course.background" @notify="notify" />
           <div class="divider"></div>
           <button class="wide" @click="newCourse()">＋ Новый пустой курс</button
           ><button
